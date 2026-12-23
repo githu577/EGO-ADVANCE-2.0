@@ -2,6 +2,8 @@ const fs = require("fs-extra");
 const request = require("request");
 const path = require("path");
 
+const effects = ["avatar_angry", "avatar_laugh", "avatar_cry", "fire", "avatar_love"];
+
 module.exports = {
   config: {
     name: "owner",
@@ -16,7 +18,7 @@ module.exports = {
   },
 
   onStart: async function ({ api, event }) {
-    const ownerText = 
+    const ownerText =
 `┌───────────────⭓
 │ 𝗢𝗪𝗡𝗘𝗥 𝗗𝗘𝗧𝗔𝗜𝗟𝗦
 ├───────────────
@@ -39,20 +41,41 @@ module.exports = {
 └───────────────⭓`;
 
     const cacheDir = path.join(__dirname, "cache");
-    const imgPath = path.join(cacheDir, "owner.jpg");
+    const imgPath = path.join(cacheDir, "owner.gif");
 
     if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir);
 
     const imgLink = "https://i.imgur.com/Va5BiK3.gif";
+    const effect = effects[Math.floor(Math.random() * effects.length)];
 
     const send = () => {
+      const payloadWithEffect = {
+        body: ownerText,
+        attachment: fs.createReadStream(imgPath),
+        effect
+      };
+
       api.sendMessage(
-        {
-          body: ownerText,
-          attachment: fs.createReadStream(imgPath)
-        },
+        payloadWithEffect,
         event.threadID,
-        () => fs.unlinkSync(imgPath),
+        (err) => {
+          if (err) {
+            api.sendMessage(
+              {
+                body: ownerText,
+                attachment: fs.createReadStream(imgPath)
+              },
+              event.threadID,
+              () => {
+                if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
+              },
+              event.messageID
+            );
+            return;
+          }
+
+          if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
+        },
         event.messageID
       );
     };
